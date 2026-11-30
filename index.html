@@ -16,6 +16,7 @@ body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans JP","Mic
 .app{display:grid;grid-template-columns:260px 600px 320px;gap:0;min-height:100vh;width:100%;max-width:1240px}
 /* 左栏 */
 .left{border-right:1px solid var(--border);padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.left .logo{padding:8px 12px 20px}
 .logo{font-size:22px;font-weight:800;padding:8px 12px 20px;cursor:pointer}
 .logo span{color:var(--blue)}
 .nav-item{display:flex;align-items:center;gap:14px;padding:12px;border-radius:999px;font-size:18px;
@@ -122,7 +123,30 @@ body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans JP","Mic
 .chat-input{padding:8px 14px;border:1px solid var(--border);border-radius:999px;font-size:14px;outline:none;width:calc(100% - 86px)}
 .api-badge{font-size:11px;padding:2px 8px;border-radius:999px;margin-left:8px}
 .api-on{background:#e8f5e9;color:#2e7d32}.api-off{background:#fee;color:#c00}
-@media(max-width:1000px){.app{grid-template-columns:70px 1fr}.left .nav-item span.txt,.profile-card{display:none}.right{display:none}}
+@media(max-width:1000px){
+ .app{grid-template-columns:64px 1fr}
+ .left{padding:10px 6px}
+ .logo{display:none}
+ .left .nav-item span.txt,.profile-card{display:none}
+ .nav-item{justify-content:center;padding:14px 4px}
+ .right{display:none}
+}
+@media(max-width:700px){
+ .app{grid-template-columns:1fr}
+ .left{position:fixed;bottom:0;left:0;right:0;top:auto;height:auto;width:100%;border-right:none;
+  border-top:1px solid var(--border);display:flex;padding:4px 10px;background:#fff;z-index:60}
+ .nav-item{flex:1;justify-content:center;padding:8px 2px;margin:0}
+ .main{border-right:none;padding-bottom:76px}
+ .main-head{font-size:16px;padding:10px 14px}
+ .composer,.tweet{padding:10px 14px}
+ .avatar{width:36px;height:36px;font-size:19px}
+ .t-text{font-size:15px}
+ .replies{padding-left:10px}
+ .reply{padding:8px 10px}
+ .gear-btn{bottom:78px;right:14px;width:44px;height:44px;font-size:18px}
+ .modal{padding:18px}
+ .chat-input{width:calc(100% - 80px)}
+}
 </style>
 </head>
 <body>
@@ -188,6 +212,13 @@ body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans JP","Mic
       <input id="set-base" placeholder="https://api.example.com/v1"></div>
     <div class="field"><label>API Key</label><input id="set-key" type="password" placeholder="sk-..."></div>
     <div class="field"><label>模型名</label><input id="set-model" placeholder="例如：gpt-4o-mini / kimi-k2"></div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:16px 0">
+    <div class="field"><label>粉丝回复条数</label>
+      <select id="set-replies"><option value="2">2 条（简洁）</option><option value="3" selected>3 条（默认）</option><option value="4">4 条（热闹）</option><option value="5">5 条（非常热闹）</option></select></div>
+    <div class="field"><label>纠错强度</label>
+      <select id="set-strict"><option value="loose">宽松 · 只纠明显错误</option><option value="standard" selected>标准 · 小错口头带过</option><option value="strict">严格 · 指出所有不自然，给出更地道的说法</option></select></div>
+    <div class="field"><label>反问频率（粉丝追问你）</label>
+      <select id="set-ask"><option value="low">低 · 偶尔追问</option><option value="mid" selected>中 · 一半回复带追问</option><option value="high">高 · 几乎每条都追问</option></select></div>
     <div class="btns">
       <button class="btn btn-primary" onclick="saveSettings()">保存</button>
       <button class="btn btn-ghost" onclick="testAPI()">测试连接</button>
@@ -225,8 +256,8 @@ const TRENDS=[
 /* ========== 状态 ========== */
 let S=load();
 function load(){
- try{const s=JSON.parse(localStorage.getItem("nichipure"));if(s&&s.tweets)return s;}catch(e){}
- return {tweets:[],stats:{followers:100,likes:0,posts:0,correct:0},tally:{},settings:{nick:"",bio:"日本語練習中 📝",base:"",key:"",model:""},welcome:false};
+ try{const s=JSON.parse(localStorage.getItem("nichipure"));if(s&&s.tweets){s.settings=Object.assign({maxReplies:3,strictness:"standard",askRate:"mid"},s.settings);return s;}}catch(e){}
+ return {tweets:[],stats:{followers:100,likes:0,posts:0,correct:0},tally:{},settings:{nick:"",bio:"日本語練習中 📝",base:"",key:"",model:"",maxReplies:3,strictness:"standard",askRate:"mid"},welcome:false};
 }
 function save(){localStorage.setItem("nichipure",JSON.stringify(S));}
 
@@ -277,23 +308,27 @@ function renderFeed(){
    if(t.res.likes>0)h+=`<div class="like-row">🍙 × ${t.res.likes}　田中ゆかり 等人</div>`;
    const all=[...(t.res.replies||[]).map(r=>({...r,qt:false})),...(t.res.quote_rts||[]).map(r=>({...r,qt:true}))];
    if(all.length){
-    h+=`<div class="replies">`+all.map(r=>{
+    h+=`<div class="replies">`+all.map((r,i)=>{
      const p=pOf(r.handle);
      return `<div class="reply ${r.qt?"r-qt":""}">${avatarHTML(p)}
       <div style="flex:1;min-width:0">
       <div class="r-head"><span class="r-name">${p.name}</span><span class="r-handle">${p.handle}</span><span class="r-time">· たった今</span>${r.qt?'<span style="color:var(--rt);font-size:12px">🔁 引用转推</span>':""}</div>
       <div class="r-text">${esc(r.text)}</div>
       ${r.explanation?`<div class="r-exp">💡 ${esc(r.explanation)}</div>`:""}
+      <div style="margin-top:6px"><button class="btn btn-ghost" style="font-size:11px;padding:3px 12px" onclick="explainMsg('${t.id}','${r.qt?"quote_rts":"replies"}',${i})">📖 讲解这句</button></div>
+      ${r._expShow&&r.exp?`<div class="r-exp" style="border-left-color:var(--blue);color:#0b5394">${esc(r.exp)}</div>`:""}
       </div></div>`;
     }).join("")+`</div>`;
    }
   }
   if(t.convo&&t.convo.length){
-   h+=`<div class="replies" style="border-left-color:var(--blue)">`+t.convo.map(c=>{
+   h+=`<div class="replies" style="border-left-color:var(--blue)">`+t.convo.map((c,i)=>{
     if(c.who==="user")return `<div class="reply" style="background:#eef7ff"><div class="avatar" style="background:#7856ff;width:32px;height:32px;font-size:16px;flex-shrink:0">🙂</div>
       <div style="flex:1;min-width:0"><div class="r-head"><span class="r-name">${esc(S.settings.nick||"あなた")}</span><span class="r-time">· あなた</span></div><div class="r-text">${esc(c.text)}</div></div></div>`;
     const p=pOf(c.handle);
-    return `<div class="reply">${avatarHTML(p)}<div style="flex:1;min-width:0"><div class="r-head"><span class="r-name">${p.name}</span><span class="r-handle">${p.handle}</span></div><div class="r-text">${esc(c.text)}</div>${c.explanation?`<div class="r-exp">💡 ${esc(c.explanation)}</div>`:""}</div></div>`;
+    return `<div class="reply">${avatarHTML(p)}<div style="flex:1;min-width:0"><div class="r-head"><span class="r-name">${p.name}</span><span class="r-handle">${p.handle}</span></div><div class="r-text">${esc(c.text)}</div>${c.explanation?`<div class="r-exp">💡 ${esc(c.explanation)}</div>`:""}
+     <div style="margin-top:6px"><button class="btn btn-ghost" style="font-size:11px;padding:3px 12px" onclick="explainMsg('${t.id}','convo',${i})">📖 讲解这句</button></div>
+     ${c._expShow&&c.exp?`<div class="r-exp" style="border-left-color:var(--blue);color:#0b5394">${esc(c.exp)}</div>`:""}</div></div>`;
    }).join("")+`</div>`;
   }
   if(!t.loading)h+=`<div style="margin-top:10px"><button class="btn btn-ghost" style="font-size:12px;padding:5px 14px" onclick="toggleChat('${t.id}')">💬 和粉丝继续聊</button></div>
@@ -371,6 +406,16 @@ function delTweet(id){S.tweets=S.tweets.filter(t=>t.id!==id);save();renderFeed()
 function updateCount(){const n=document.getElementById("tweet-input").value.length;const c=document.getElementById("char-count");c.textContent=n+" / 280";c.classList.toggle("over",n>280);}
 
 /* ========== LLM 调用 ========== */
+function prefsText(){
+ const n=S.settings.maxReplies||3;
+ const strict={loose:"宽松模式：只纠正明显影响理解的错误，小的不自然之处可以忽略。",
+  standard:"标准模式：小错在互动中口头带过，影响理解的错误要详细纠正（❌/✅对照+中文讲解）。",
+  strict:"严格模式：请指出所有不自然、不地道之处——哪怕语法没有错误，只要母语者一般不会这么说，都要温和地告诉用户更自然的说法。用户强烈渴望知道自己每句话到底对不对，请务必多指出。"}[S.settings.strictness||"standard"];
+ const ask={low:"反问频率低：这一轮回复里0~1条带追问即可。",
+  mid:"反问频率中：大约一半的回复要带追问。",
+  high:"反问频率高：几乎每个回复都以追问或邀请继续聊收尾。"}[S.settings.askRate||"mid"];
+ return "\n\n【本次偏好设置（严格遵守）】\n・粉丝回复总条数目标：约"+n+"条。\n・纠错强度："+strict+"\n・"+ask;
+}
 function systemPrompt(){
  return `你是「日推练习场」应用里所有日本粉丝的人格集合。用户是中文母语的日语学习者，在模拟推特上发日语推文练习。粉丝要像真实推特上的活人朋友一样和用户互动，而不是批改作业的老师。
 
@@ -395,7 +440,7 @@ function systemPrompt(){
 - likes：✅→15~40；🟡→3~8；🟠→0~3；🔴→2~5。
 - replies 数量：✅→2~3条（以互动为主）；🟡→2条（1条纠错+1条内容互动）；🟠→2~3条；🔴→2条。
 - quote_rts 可不出现；出现时多为鈴木或ケンタ，内容可以是讲解也可以是「わかるわ〜」式的共鸣转发。
-- error_types 从：助詞/動詞変形/時制/敬語/語彙/語順/その他 中选，没错就留空数组。`;
+- error_types 从：助詞/動詞変形/時制/敬語/語彙/語順/その他 中选，没错就留空数组。`+prefsText();
 }
 function chatSystemPrompt(){
  return `你是「日推练习场」里所有日本粉丝的人格集合，正在和用户进行推特式对话。用户可能用日语或中文发言。
@@ -406,7 +451,7 @@ function chatSystemPrompt(){
 1. 像真正的朋友聊天：回答用户的问题、回应他的观点、分享自己相关的事、开开玩笑、反问用户，有来有回。
 2. 用户说日语时若有小错，顺手自然纠正（口头带过即可，别批改腔）；用户用中文说话就正常用日语聊（可适当放慢、用简单日语）。
 3. 保持各自人设的口癖和性格差异，回复短句口语化，像真实推特回复。
-4. 只输出 JSON：{"replies":[{"handle":"@...","text":"日语正文","explanation":"中文讲解（仅纠错时）"}]}，输出2~3条不同的粉丝回复。`;
+4. 只输出 JSON：{"replies":[{"handle":"@...","text":"日语正文","explanation":"中文讲解（仅纠错时）"}]}，输出若干条不同的粉丝回复。`+prefsText();
 }
 function recentContext(){
  const ts=S.tweets.slice(0,4).map(t=>{
@@ -442,6 +487,28 @@ function normalizeRes(res){
  return res;
 }
 
+async function explainMsg(tid,src,idx){
+ const t=S.tweets.find(x=>x.id===tid);if(!t)return;
+ const arr=src==="convo"?(t.convo||[]):(t.res?(src==="quote_rts"?(t.res.quote_rts||[]):(t.res.replies||[])):[]);
+ const msg=arr[idx];if(!msg)return;
+ if(msg.exp){msg._expShow=!msg._expShow;save();renderFeed();return;}
+ if(!S.settings.key){msg.exp="💡（离线演示）配置 API 后，这里会用中文逐句讲解这句日语：语法结构、重点词汇和母语者的语感。";msg._expShow=true;save();renderFeed();return;}
+ toast("📖 粉丝正在给你讲解…");
+ try{
+  const p=pOf(msg.handle);
+  const base=S.settings.base.replace(/\/+$/,"")||"https://api.openai.com/v1";
+  const r=await fetch(base+"/chat/completions",{method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.key},
+   body:JSON.stringify({model:S.settings.model||"gpt-4o-mini",
+    messages:[{role:"system",content:"你是耐心的日语老师。用中文讲解给定的日语句子：句子结构、语法点、重点词汇、母语者语感。2~5句，口吻亲切，可以说说这句话体现了说话人什么性格。"},
+     {role:"user",content:"讲解这句（"+p.name+" 在推特上说的）："+msg.text}],
+    temperature:0.5,max_tokens:500})});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const j=await r.json();
+  msg.exp=((j.choices&&j.choices[0]&&j.choices[0].message)||{}).content||"讲解生成失败";msg._expShow=true;
+ }catch(e){toast("讲解失败："+(e.message||e));return;}
+ save();renderFeed();
+}
 function toggleChat(id){const b=document.getElementById("chat-"+id);b.style.display=b.style.display==="none"?"block":"none";}
 async function chatReply(id){
  const inp=document.getElementById("ci-"+id),text=inp.value.trim();if(!text)return;
@@ -510,6 +577,9 @@ function openSettings(){
  document.getElementById("set-base").value=S.settings.base;
  document.getElementById("set-key").value=S.settings.key;
  document.getElementById("set-model").value=S.settings.model;
+ document.getElementById("set-replies").value=S.settings.maxReplies||3;
+ document.getElementById("set-strict").value=S.settings.strictness||"standard";
+ document.getElementById("set-ask").value=S.settings.askRate||"mid";
  document.getElementById("settings-mask").classList.add("show");
 }
 function closeSettings(){document.getElementById("settings-mask").classList.remove("show");}
@@ -518,7 +588,10 @@ function saveSettings(){
   bio:document.getElementById("set-bio").value.trim(),
   base:document.getElementById("set-base").value.trim(),
   key:document.getElementById("set-key").value.trim(),
-  model:document.getElementById("set-model").value.trim()};
+  model:document.getElementById("set-model").value.trim(),
+  maxReplies:parseInt(document.getElementById("set-replies").value)||3,
+  strictness:document.getElementById("set-strict").value,
+  askRate:document.getElementById("set-ask").value};
  save();updateStats();renderFeed();closeSettings();
  toast(S.settings.key?"已保存，粉丝由你的 API 驱动":"已保存，当前为离线演示模式");
 }
