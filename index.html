@@ -120,7 +120,6 @@ body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans JP","Mic
 .report .bs b{font-size:24px;display:block;color:var(--blue)}
 .bar-row{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
 .bar-row .bar{height:10px;background:var(--blue);border-radius:5px;min-width:4px}
-.chat-input{padding:8px 14px;border:1px solid var(--border);border-radius:999px;font-size:14px;outline:none;width:calc(100% - 86px)}
 .api-badge{font-size:11px;padding:2px 8px;border-radius:999px;margin-left:8px}
 .api-on{background:#e8f5e9;color:#2e7d32}.api-off{background:#fee;color:#c00}
 @media(max-width:1000px){
@@ -145,8 +144,7 @@ body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans JP","Mic
  .reply{padding:8px 10px}
  .gear-btn{bottom:78px;right:14px;width:44px;height:44px;font-size:18px}
  .modal{padding:18px}
- .chat-input{width:calc(100% - 80px)}
-}
+ }
 </style>
 </head>
 <body>
@@ -331,8 +329,6 @@ function renderFeed(){
      ${c._expShow&&c.exp?`<div class="r-exp" style="border-left-color:var(--blue);color:#0b5394">${esc(c.exp)}</div>`:""}</div></div>`;
    }).join("")+`</div>`;
   }
-  if(!t.loading)h+=`<div style="margin-top:10px"><button class="btn btn-ghost" style="font-size:12px;padding:5px 14px" onclick="toggleChat('${t.id}')">💬 和粉丝继续聊</button></div>
-  <div id="chat-${t.id}" style="display:none;margin-top:8px"><input class="chat-input" id="ci-${t.id}" placeholder="用日语或中文回复粉丝…" onkeydown="if(event.key==='Enter')chatReply('${t.id}')"><button class="btn btn-primary" style="font-size:12px;padding:6px 14px;margin-left:6px" onclick="chatReply('${t.id}')">发送</button></div>`;
   h+=`</div></div>`;return h;
  }).join("");
 }
@@ -431,8 +427,9 @@ function systemPrompt(){
 2. 有来有回：粉丝要经常反问用户（「〜なんですか？」「どこで〜たんですか？」），推动对话继续。说对了也要积极互动，而不只是干巴巴地夸。
 3. 有记忆：给定【用户最近的推文与互动】时，粉丝要自然地提起之前的事、追问后续（比如之前说要去取快递，就问他拿到了没）。
 4. 纠错方式：小错口头带过、自然融入对话（如「『に』のほうが自然かも！」）；只有影响理解的错误才用 ❌/✅ 对照，且先扬后抑，绝不打击人。
-5. 语言：粉丝正文只说日语，要像真实网友：短句、口语、emoji、颜文字。中文讲解只在确实纠正语法时放在 explanation 字段，闲聊回复 explanation 留空。
-6. 🔴（基本看不懂）时：不逐条纠正，粉丝用简单日语温柔确认意思，并给正确示范。
+5.【纠错分工（最关键）】同一条推文有多个错误时，必须分给不同粉丝各纠正一部分，绝不允许两个粉丝重复纠正同一个错误；如果只有一个错误，由一位粉丝负责纠正，其他粉丝的回复要围绕这个点做引申——给出更自然的说法、近义表达、使用场景或相关语法小知识，不再重复纠错。
+6. 语言：粉丝正文只说日语，要像真实网友：短句、口语、emoji、颜文字。中文讲解只在确实纠正语法时放在 explanation 字段，闲聊回复 explanation 留空。
+7. 🔴（基本看不懂）时：不逐条纠正，粉丝用简单日语温柔确认意思，并给正确示范。
 
 【输出格式】只输出一个 JSON 对象（不要markdown代码块），格式：
 {"level":"✅|🟡|🟠|🔴","likes":数字,"replies":[{"handle":"@kenta_saito","text":"日语正文","explanation":"中文讲解（仅纠错时填）"}],"quote_rts":[{"handle":"@ichiro_suzuki","text":"引用转推正文，可以是深入讲解，也可以是激动共鸣/分享"}],"error_types":["助詞"]}
@@ -441,17 +438,6 @@ function systemPrompt(){
 - replies 数量：✅→2~3条（以互动为主）；🟡→2条（1条纠错+1条内容互动）；🟠→2~3条；🔴→2条。
 - quote_rts 可不出现；出现时多为鈴木或ケンタ，内容可以是讲解也可以是「わかるわ〜」式的共鸣转发。
 - error_types 从：助詞/動詞変形/時制/敬語/語彙/語順/その他 中选，没错就留空数组。`+prefsText();
-}
-function chatSystemPrompt(){
- return `你是「日推练习场」里所有日本粉丝的人格集合，正在和用户进行推特式对话。用户可能用日语或中文发言。
-
-【人设】🌸田中ゆかり@yukari_tanaka（温柔OL姐姐）；🔥佐藤ケンタ@kenta_saito（関西弁话痨大学生）；🔍山田ミサキ@misaki_yamada（细心主妇）；🤓鈴木一郎@ichiro_suzuki（直接热心的程序员）；🎮高橋あい@ai_takahashi（元气动漫宅）。
-
-【规则】
-1. 像真正的朋友聊天：回答用户的问题、回应他的观点、分享自己相关的事、开开玩笑、反问用户，有来有回。
-2. 用户说日语时若有小错，顺手自然纠正（口头带过即可，别批改腔）；用户用中文说话就正常用日语聊（可适当放慢、用简单日语）。
-3. 保持各自人设的口癖和性格差异，回复短句口语化，像真实推特回复。
-4. 只输出 JSON：{"replies":[{"handle":"@...","text":"日语正文","explanation":"中文讲解（仅纠错时）"}]}，输出若干条不同的粉丝回复。`+prefsText();
 }
 function recentContext(){
  const ts=S.tweets.slice(0,4).map(t=>{
@@ -509,65 +495,27 @@ async function explainMsg(tid,src,idx){
  }catch(e){toast("讲解失败："+(e.message||e));return;}
  save();renderFeed();
 }
-function toggleChat(id){const b=document.getElementById("chat-"+id);b.style.display=b.style.display==="none"?"block":"none";}
-async function chatReply(id){
- const inp=document.getElementById("ci-"+id),text=inp.value.trim();if(!text)return;
- const t=S.tweets.find(x=>x.id===id);
- t.convo=t.convo||[];t.convo.push({who:"user",text});
- inp.value="";save();renderFeed();
- if(!S.settings.key){
-  t.convo.push({who:"@ai_takahashi",text:"えへへ、（离线演示模式だから详细なおしゃべりはできないけど…）APIを設定したら本気でお話するよ！",explanation:""});
-  save();renderFeed();return;}
- toast("🍙 粉丝正在回复…");
- try{
-  const res=await chatLLM(t);
-  [...(res.replies||[]),...(res.quote_rts||[])].forEach(r=>t.convo.push(r));
- }catch(e){toast("回复失败："+(e.message||e));}
- save();renderFeed();
-}
-async function chatLLM(t){
- const base=S.settings.base.replace(/\/+$/,"")||"https://api.openai.com/v1";
- const history=t.convo.map(c=>c.who==="user"?"用户："+c.text:pOf(c.handle).name+"："+c.text).join("\n");
- const r=await fetch(base+"/chat/completions",{method:"POST",
-  headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.key},
-  body:JSON.stringify({model:S.settings.model||"gpt-4o-mini",
-   messages:[{role:"system",content:chatSystemPrompt()},{role:"user",content:"用户最初的推文：「"+t.text+"」\n之后的对话：\n"+history}],
-   temperature:0.85,max_tokens:900})});
- if(!r.ok)throw new Error("HTTP "+r.status);
- const j=await r.json();
- let content=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||"";
- content=content.replace(/```json|```/g,"").trim();
- const m=content.match(/\{[\s\S]*\}/);if(!m)throw new Error("模型没有返回有效 JSON");
- const res=JSON.parse(m[0]);
- const okH=PERSONAS.map(pp=>pp.handle);
- [...(res.replies||[]),...(res.quote_rts||[])].forEach(rr=>{if(!okH.includes(rr.handle))rr.handle="@ai_takahashi";});
- return res;
-}
-
 /* ========== 离线演示模式 ========== */
 function offlineDemo(text){
  const issues=[];
  if(/で[^、。]*で/.test(text))issues.push({type:"助詞",tip:"一句话里两个「で」连用会显得头重脚轻，可以把长定语先说、地点状语后移。"});
  if(!/(です|ます|だ|ですね|ました|ません)/.test(text))issues.push({type:"時制",tip:"句尾加「です／ます」会让整句更礼貌自然（だ体适合熟人）。"});
  if(/受け取ります/.test(text)&&!/に行き/.test(text))issues.push({type:"語彙",tip:"去某地自取要说「受け取りに行きます」，单说「受け取ります」像「它自己会寄到」。"});
- const praise="いいですね！よく書けてます";
  const isQ=/[？?か][。！!]?$/.test(text)||/ですか|ますか|の？|かな/.test(text);
  const contentReact=isQ
   ?[{handle:"@ai_takahashi",text:"いい質問！（离线演示：配置API后粉丝会认真回答你的问题并反问你哦）",explanation:""},
     {handle:"@kenta_saito",text:"おれも気になる！どう思うん？",explanation:""}]
   :[{handle:"@kenta_saito",text:"おお！わかるわかる！（离线演示：配置API后粉丝会对内容分享看法、聊自己的事）",explanation:""}];
  if(!issues.length)return {level:"✅",likes:18+Math.floor(Math.random()*15),
-  replies:[{handle:"@yukari_tanaka",text:praise+"🌸",explanation:""},...contentReact],
+  replies:[{handle:"@yukari_tanaka",text:"いいですね！よく書けてます🌸",explanation:""},...contentReact],
   quote_rts:[],error_types:[]};
- if(issues.length===1)return {level:"🟡",likes:3+Math.floor(Math.random()*5),
-  replies:[{handle:"@misaki_yamada",text:"よく書けてますよ〜！ひとつだけ："+text+"\n💡【离线演示】"+issues[0].tip,explanation:issues[0].tip},
-   {handle:"@yukari_tanaka",text:"それ以外はバッチリです！",explanation:""}],
-  quote_rts:[],error_types:[issues[0].type]};
- return {level:"🟠",likes:1,
-  replies:[{handle:"@yukari_tanaka",text:"だいじょうぶ！ひとつずつ直していこう🌸",explanation:""},
-   {handle:"@misaki_yamada",text:"💡【离线演示】\n"+issues.map(i=>"・"+i.tip).join("\n"),explanation:issues.map(i=>i.tip).join("；")}],
-  quote_rts:[{handle:"@ichiro_suzuki",text:"【离线演示】配置 API 后这里会给出完整的结构化语法讲解。"}],
-  error_types:issues.map(i=>i.type)};
+ const fixers=["@misaki_yamada","@ichiro_suzuki","@yukari_tanaka"];
+ const fixReplies=issues.map((iss,k)=>({handle:fixers[k%3],
+  text:"よく書けてますよ〜！ひとつだけ：\n❌ "+text+"\n💡【离线演示】"+iss.tip,
+  explanation:iss.tip}));
+ return {level:issues.length===1?"🟡":"🟠",likes:issues.length===1?3+Math.floor(Math.random()*5):1,
+  replies:[...fixReplies,...contentReact.slice(0,1)],
+  quote_rts:[],error_types:issues.map(i=>i.type)};
 }
 
 /* ========== 设置 ========== */
